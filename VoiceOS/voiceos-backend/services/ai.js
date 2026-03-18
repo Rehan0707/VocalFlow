@@ -1,16 +1,15 @@
 const fs = require('fs');
 const path = require('path');
-const OpenAI = require('openai');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
 const axios = require('axios');
 const Session = require('../models/Session');
 const mongoose = require('mongoose');
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY || 'mock-key',
-});
+// Initialize Gemini
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || 'mock-key');
 
 // Mock state if no valid API key is present
-const useMock = !process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'your_openai_api_key_here';
+const useMock = !process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === 'your_gemini_api_key_here';
 
 // Provided Murf AI Key
 const murfApiKey = 'ap2_f4ba9c14-0339-4b9b-8c86-ae00a6665cd1';
@@ -20,20 +19,29 @@ const fallbackSessions = {};
 
 const transcribeAudio = async (audioFilePath) => {
   if (useMock) {
-    console.log("Using mock Whisper API");
+    console.log("Using mock Voice API because no GEMINI_API_KEY was found in .env");
     await new Promise(resolve => setTimeout(resolve, 1500));
-    return "Summarize this document and send it to my team. Then open the calendar app.";
+    return "I am feeling sad, please order me some food. Then open the calendar app.";
   }
 
   try {
-    const transcription = await openai.audio.transcriptions.create({
-      file: fs.createReadStream(audioFilePath),
-      model: "whisper-1",
-    });
-    return transcription.text;
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const audioContent = fs.readFileSync(audioFilePath).toString("base64");
+    
+    const result = await model.generateContent([
+      {
+        inlineData: {
+          mimeType: "audio/webm",
+          data: audioContent
+        }
+      },
+      { text: "Transcribe this audio exactly as it was spoken without any added commentary." }
+    ]);
+    
+    return result.response.text();
   } catch (error) {
-    console.error("Whisper API Error:", error);
-    return "Error: Could not transcribe audio.";
+    console.error("Gemini API Error transcribing audio:", error);
+    return "Error: Could not transcribe audio with Gemini.";
   }
 };
 
@@ -64,13 +72,22 @@ const parseIntent = async (text, sessionId) => {
 
   let structuredIntents;
   try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4-turbo-preview",
-      messages: historyTracker,
-      response_format: { type: "json_object" }
+    const model = genAI.getGenerativeModel({ 
+       model: "gemini-1.5-flash",
+       generationConfig: { responseMimeType: "application/json" }
     });
 
-    const intentJSON = response.choices[0].message.content;
+    // Gemini API format requires "user" and "model" instead of "user" and "assistant"
+    const geminiHistory = historyTracker.map(msg => ({
+       role: msg.role === 'assistant' ? 'model' : msg.role === 'system' ? 'user' : msg.role,
+       parts: [{ text: msg.content }]
+    }));
+
+    const result = await model.generateContent({
+       contents: geminiHistory
+    });
+
+    const intentJSON = result.response.text();
     structuredIntents = JSON.parse(intentJSON);
     
     // Save assistant response to memory array
@@ -82,7 +99,7 @@ const parseIntent = async (text, sessionId) => {
     }
 
   } catch (error) {
-    console.error("GPT API Error parsing intent:", error);
+    console.error("Gemini API Error parsing intent:", error);
     structuredIntents = {
       intents: [
         { intent: "unknown", entities: {} }
@@ -152,16 +169,7 @@ const generateTTS = async (text, voice = "en-US-marcus") => {
     // Fallback if Murf fails or rate limits
     if (useMock) return "/mock-audio.mp3";
     
-    try {
-      console.log("Falling back to OpenAI TTS...");
-      const fallbackFile = path.resolve(`./public/fallback-${Date.now()}.mp3`);
-      const fallback = await openai.audio.speech.create({ model: "tts-1", voice: "alloy", input: text });
-      const buffer = Buffer.from(await fallback.arrayBuffer());
-      await fs.promises.writeFile(fallbackFile, buffer);
-      return `/fallback-${path.basename(fallbackFile)}`;
-    } catch(e) {
-      return "/mock-audio.mp3";
-    }
+    return "/mock-audio.mp3"; // Since OpenAI is removed, if Murf fails we just return the mock fallback directly.
   }
 };
 
