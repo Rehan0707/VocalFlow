@@ -3,21 +3,38 @@
 @theme {
   --color-apple-gray: #f5f5f7;
   --color-apple-dark: #1d1d1f;
-  --color-accent: #0071e3;
+  
+  /* Premium Dark Neon Colors */
+  --color-deep-bg: #050914;
+  --color-panel-bg: rgba(20, 25, 40, 0.65);
+  --color-panel-border: rgba(255, 255, 255, 0.08);
+  --color-neon-blue: #00d2ff;
+  --color-neon-cyan: #00f2fe;
+  --color-neon-green: #38ef7d;
+  
   --font-sans: -apple-system, BlinkMacSystemFont, "San Francisco", "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 @layer utilities {
   .glassmorphism {
-    background-color: rgb(255 255 255 / 0.7);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgb(255 255 255 / 0.2);
-    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    background-color: var(--color-panel-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--color-panel-border);
+    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
   }
 
-  .dark .glassmorphism {
-    background-color: rgb(0 0 0 / 0.5);
-    border: 1px solid rgb(255 255 255 / 0.1);
+  /* Orb glowing effect for Mic */
+  .orb-glow {
+    background: radial-gradient(circle at center, #111827 0%, #030712 100%);
+    box-shadow: 0 0 40px rgba(0, 210, 255, 0.3), inset 0 0 20px rgba(0, 242, 254, 0.15);
+    border: 2px solid rgba(0, 210, 255, 0.4);
+  }
+
+  .orb-glow-active {
+    background: radial-gradient(circle at center, #064e3b 0%, #022c22 100%);
+    box-shadow: 0 0 60px rgba(56, 239, 125, 0.5), inset 0 0 30px rgba(56, 239, 125, 0.3);
+    border: 2px solid rgba(56, 239, 125, 0.6);
   }
 }
 
@@ -26,6 +43,9 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  background-color: var(--color-deep-bg);
+  color: white; /* Forced Dark Mode essentially for this premium look */
+  overflow: hidden; /* Prevent scrolling for desktop app feel */
 }
 
 html, body, #root {
@@ -33,6 +53,7 @@ html, body, #root {
   width: 100%;
 }
 
+/* We force the background dark */
 .dark {
-  background-color: var(--color-apple-dark);
+  background-color: var(--color-deep-bg);
 }

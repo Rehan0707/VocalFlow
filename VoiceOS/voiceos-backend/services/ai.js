@@ -38,7 +38,7 @@ const transcribeAudio = async (audioFilePath) => {
 const parseIntent = async (text, sessionId) => {
   if (!sessions[sessionId]) {
     sessions[sessionId] = [
-       { role: "system", content: "Extract the user's intent(s) from their speech. Return a valid JSON object with an 'intents' key containing an ARRAY of objects. Each object should have an 'intent' key (MUST BE: 'send_email', 'summarize', 'open_app', 'create_reminder', or 'general_query') and an 'entities' object containing variables like 'app', 'recipient', 'subject', or 'query'. You have conversation memory, so resolve pronouns. For 'open_app', the 'app' entity must be the strict MacOS app name like 'Calculator', 'Notes', 'Music', 'Safari', etc. For 'general_query', use it when the user asks a question about the world, facts, or weather, and set the 'query' entity." }
+       { role: "system", content: "Extract the user's intent(s) from their speech. Return a valid JSON object with an 'intents' key containing an ARRAY of objects. Each object should have an 'intent' key (MUST BE: 'send_email', 'summarize', 'open_app', 'create_reminder', 'general_query', 'book_uber', or 'order_groceries') and an 'entities' object containing variables like 'app', 'recipient', 'subject', 'query', 'destination', or 'items'. You have conversation memory, so resolve pronouns. For 'open_app', the 'app' entity must be strict MacOS app names. For 'book_uber', grab the 'destination'. For 'order_groceries', grab the 'items', such as from Blinkit." }
     ];
   }
 

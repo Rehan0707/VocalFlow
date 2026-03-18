@@ -11,16 +11,25 @@ const upload = multer({ dest: 'uploads/' });
 
 router.post('/process', upload.single('audio'), async (req, res) => {
   try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'No audio file provided' });
-    }
-
-    const audioFilePath = req.file.path;
     const sessionId = req.body.sessionId || 'default-session';
     const voiceStyle = req.body.voiceStyle || 'alloy';
+    
+    let transcription = req.body.text; // Use text from body if provided
+    let audioFilePath = null;
+    
+    if (req.file) {
+      audioFilePath = req.file.path;
+    }
 
-    // 1. Speech to Text
-    const transcription = await transcribeAudio(audioFilePath);
+    // Only run Whisper if there's no direct text provided and an audio file exists
+    if (!transcription && audioFilePath) {
+      console.log('Transcribing audio via Whisper...');
+      transcription = await transcribeAudio(audioFilePath);
+    }
+
+    if (!transcription) {
+      return res.status(400).json({ error: "No text or audio file provided." });
+    }
     
     // 2. Intent Parsing (now returns an array of intents inside `parsedData.intents`)
     const parsedData = await parseIntent(transcription, sessionId);

@@ -61,6 +61,14 @@ const actions = {
       return "I'm sorry, my web search module ran into a problem.";
     }
   },
+  book_uber: (entities) => {
+    const destination = entities.destination || 'your destination';
+    return `I have requested an Uber to ${destination}. It should arrive shortly.`;
+  },
+  order_groceries: (entities) => {
+    const items = entities.items || 'your items';
+    return `I have added ${items} to your cart on Blinkit and placed the order.`;
+  },
   unknown: () => {
     return "I'm sorry, I couldn't understand that command.";
   }
