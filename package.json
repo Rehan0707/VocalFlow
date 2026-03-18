@@ -1,0 +1,9 @@
+{
+  "name": "vocalflow-root",
+  "version": "1.0.0",
+  "description": "Root package for VocalFlow containing VoiceOS",
+  "scripts": {
+    "dev": "cd VoiceOS && npm run dev",
+    "install:all": "cd VoiceOS && npm run install:all"
+  }
+}
