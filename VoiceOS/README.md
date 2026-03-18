@@ -1,8 +1,41 @@
 # VoiceOS - AI Voice-First Computer Interface
 
-VoiceOS is a modern, Apple-style AI-powered voice assistant system that allows users to control apps and workflows using natural voice commands.
+VoiceOS is a production-ready, AI-powered system designed to replace traditional keyboard/mouse interactions with a seamless, context-aware voice assistant that actually *does* things on your computer.
 
-## Features
+## 🏗️ System Architecture Flow
+
+```text
+🎙 User Voice (Mic)
+        ↓
+🌐 Frontend (React / Web App)
+        ↓
+🎧 Audio Capture (WebM Stream)
+        ↓
+🚀 Backend API (Node.js / Express)
+        ↓
+🧾 Speech-to-Text (OpenAI Whisper)
+        ↓
+🧠 LLM Intent Engine (GPT-4)
+        ↓
+📦 Structured JSON Intents
+        ↓
+⚙️ Action Engine (Node.js Execution Layer)
+        ↓
+   ├── OS Commands (child_process)
+   ├── APIs (Uber / Blinkit / Email)
+   ├── Web Search (duckduckgo)
+   └── Internal Logic (Reminders, Notes)
+        ↓
+📝 Response Generator
+        ↓
+🔊 Murf AI (Text-to-Speech)
+        ↓
+🌐 Audio Stream → Frontend
+        ↓
+🎧 Voice Output (Auto Play)
+```
+
+## ✨ Core Features
 - **Voice Input**: Captures live audio and transcribes it (using OpenAI Whisper or a fallback mock).
 - **AI Intent Understanding**: Processes commands with OpenAI GPT (or fallback) to extract structured intents (e.g., `send_email`, `open_app`).
 - **Action Engine**: Executes specific actions based on the inferred intent.
