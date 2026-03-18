@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const OpenAI = require('openai');
+const axios = require('axios');
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || 'mock-key',
@@ -8,6 +9,9 @@ const openai = new OpenAI({
 
 // Mock state if no valid API key is present
 const useMock = !process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'your_openai_api_key_here';
+
+// Provided Murf AI Key
+const murfApiKey = 'ap2_f4ba9c14-0339-4b9b-8c86-ae00a6665cd1';
 
 // Session memory store
 const sessions = {};
@@ -79,26 +83,75 @@ const parseIntent = async (text, sessionId) => {
   }
 };
 
-const generateTTS = async (text, voice = "alloy") => {
-  if (useMock) {
-    console.log("Using mock TTS API with voice:", voice);
-    return "/mock-audio.mp3"; 
-  }
-
+const generateTTS = async (text, voice = "en-US-marcus") => {
   try {
     const speechFile = path.resolve(`./public/response-${Date.now()}.mp3`);
-    const response = await openai.audio.speech.create({
-      model: "tts-1",
-      voice: voice,
-      input: text,
-    });
-    const buffer = Buffer.from(await response.arrayBuffer());
-    await fs.promises.mkdir(path.dirname(speechFile), { recursive: true });
-    await fs.promises.writeFile(speechFile, buffer);
-    return `/response-${path.basename(speechFile)}`;
+    
+    // Default available Murf Voice ID if the user didn't specify one of Murf's
+    // Mapping OpenAI voice requests to Murf voices for backward compatibility with our UI
+    const voiceMap = {
+       "alloy": "en-US-marcus",
+       "echo": "en-US-terrell",
+       "fable": "en-GB-hazel",
+       "onyx": "en-US-clint",
+       "nova": "en-US-natalie",
+       "shimmer": "en-US-julie"
+    };
+
+    const targetVoiceId = voiceMap[voice] || "en-US-marcus";
+
+    console.log(`Generating Murf TTS for voice: ${targetVoiceId}`);
+
+    const response = await axios.post(
+      'https://api.murf.ai/v1/speech/generate',
+      {
+        voiceId: targetVoiceId,
+        style: "Conversational",
+        text: text,
+        rate: 0,
+        pitch: 0,
+        sampleRate: 48000,
+        format: "MP3",
+        channelType: "MONO"
+      },
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'api-key': murfApiKey
+        }
+      }
+    );
+
+    if (response.data && response.data.audioFile) {
+      // Download the audio file from Murf's S3 bucket
+      const audioResponse = await axios.get(response.data.audioFile, { responseType: 'arraybuffer' });
+      const buffer = Buffer.from(audioResponse.data, 'binary');
+      
+      await fs.promises.mkdir(path.dirname(speechFile), { recursive: true });
+      await fs.promises.writeFile(speechFile, buffer);
+      
+      return `/response-${path.basename(speechFile)}`;
+    } else {
+      throw new Error("Invalid response from Murf API");
+    }
+
   } catch (error) {
-    console.error("TTS API Error:", error);
-    return "/mock-audio.mp3";
+    console.error("Murf TTS API Error:", error?.response?.data || error.message);
+    
+    // Fallback if Murf fails or rate limits
+    if (useMock) return "/mock-audio.mp3";
+    
+    try {
+      console.log("Falling back to OpenAI TTS...");
+      const fallbackFile = path.resolve(`./public/fallback-${Date.now()}.mp3`);
+      const fallback = await openai.audio.speech.create({ model: "tts-1", voice: "alloy", input: text });
+      const buffer = Buffer.from(await fallback.arrayBuffer());
+      await fs.promises.writeFile(fallbackFile, buffer);
+      return `/fallback-${path.basename(fallbackFile)}`;
+    } catch(e) {
+      return "/mock-audio.mp3";
+    }
   }
 };
 
