@@ -2,6 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const OpenAI = require('openai');
 const axios = require('axios');
+const Session = require('../models/Session');
+const mongoose = require('mongoose');
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || 'mock-key',
@@ -13,8 +15,8 @@ const useMock = !process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'y
 // Provided Murf AI Key
 const murfApiKey = 'ap2_f4ba9c14-0339-4b9b-8c86-ae00a6665cd1';
 
-// Session memory store
-const sessions = {};
+// Fallback session memory store if MongoDB is offline
+const fallbackSessions = {};
 
 const transcribeAudio = async (audioFilePath) => {
   if (useMock) {
@@ -36,51 +38,59 @@ const transcribeAudio = async (audioFilePath) => {
 };
 
 const parseIntent = async (text, sessionId) => {
-  if (!sessions[sessionId]) {
-    sessions[sessionId] = [
-       { role: "system", content: "Extract the user's intent(s) from their speech. Return a valid JSON object with an 'intents' key containing an ARRAY of objects. Each object should have an 'intent' key (MUST BE: 'send_email', 'summarize', 'open_app', 'create_reminder', 'general_query', 'book_uber', or 'order_groceries') and an 'entities' object containing variables like 'app', 'recipient', 'subject', 'query', 'destination', or 'items'. You have conversation memory, so resolve pronouns. For 'open_app', the 'app' entity must be strict MacOS app names. For 'book_uber', grab the 'destination'. For 'order_groceries', grab the 'items', such as from Blinkit." }
-    ];
+  const isMongoConnected = mongoose.connection.readyState === 1;
+  let historyTracker = [];
+
+  const defaultSystemPrompt = { role: "system", content: "Extract the user's intent(s) from their speech. Return a valid JSON object with an 'intents' key containing an ARRAY of objects. Each object should have an 'intent' key (MUST BE: 'send_email', 'summarize', 'open_app', 'create_reminder', 'general_query', 'book_uber', or 'order_groceries') and an 'entities' object containing variables like 'app', 'recipient', 'subject', 'query', 'destination', or 'items'. You have conversation memory, so resolve pronouns. For 'open_app', the 'app' entity must be strict MacOS app names. For 'book_uber', grab the 'destination'. For 'order_groceries', grab the 'items', such as from Blinkit." };
+
+  if (isMongoConnected) {
+    let session = await Session.findOne({ sessionId });
+    if (!session) {
+      session = new Session({
+        sessionId,
+        history: [defaultSystemPrompt]
+      });
+    }
+    historyTracker = session.history;
+  } else {
+    // Graceful fallback to RAM
+    if (!fallbackSessions[sessionId]) {
+      fallbackSessions[sessionId] = [defaultSystemPrompt];
+    }
+    historyTracker = fallbackSessions[sessionId];
   }
 
-  sessions[sessionId].push({ role: "user", content: text });
+  historyTracker.push({ role: "user", content: text });
 
-  if (useMock) {
-    console.log("Using mock GPT API with chaining");
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    const mockResponse = {
-      intents: [
-        {
-          intent: "summarize_and_email",
-          entities: { recipient: "team", subject: "document" }
-        },
-        {
-          intent: "open_app",
-          entities: { app: "calendar" }
-        }
-      ]
-    };
-    
-    // update memory mock
-    sessions[sessionId].push({ role: "assistant", content: JSON.stringify(mockResponse) });
-    return mockResponse;
-  }
-
+  let structuredIntents;
   try {
     const response = await openai.chat.completions.create({
       model: "gpt-4-turbo-preview",
-      response_format: { type: "json_object" },
-      messages: sessions[sessionId],
+      messages: historyTracker,
+      response_format: { type: "json_object" }
     });
+
+    const intentJSON = response.choices[0].message.content;
+    structuredIntents = JSON.parse(intentJSON);
     
-    // Store response for conversational memory
-    sessions[sessionId].push(response.choices[0].message);
-    
-    return JSON.parse(response.choices[0].message.content);
+    // Save assistant response to memory array
+    historyTracker.push({ role: "assistant", content: intentJSON });
+
+    // Persist to mongo if online
+    if (isMongoConnected) {
+       await Session.findOneAndUpdate({ sessionId }, { history: historyTracker }, { upsert: true });
+    }
+
   } catch (error) {
-    console.error("GPT API Error:", error);
-    return { intents: [{ intent: "unknown", entities: {} }] };
+    console.error("GPT API Error parsing intent:", error);
+    structuredIntents = {
+      intents: [
+        { intent: "unknown", entities: {} }
+      ]
+    };
   }
+
+  return structuredIntents;
 };
 
 const generateTTS = async (text, voice = "en-US-marcus") => {
