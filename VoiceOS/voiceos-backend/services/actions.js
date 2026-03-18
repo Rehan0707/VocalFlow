@@ -1,3 +1,6 @@
+const { exec } = require('child_process');
+const { search } = require('duck-duck-scrape');
+
 const actions = {
   send_email: (entities) => {
     return `Email drafted to ${entities.recipient || 'recipient'} regarding ${entities.subject || 'the subject'}.`;
@@ -5,14 +8,58 @@ const actions = {
   summarize_and_email: (entities) => {
     return `Summary created and sent to your ${entities.recipient || 'team'}.`;
   },
-  open_app: (entities) => {
-    return `Opening ${entities.app || 'application'} now.`;
+  open_app: async (entities) => {
+    const appName = entities.app;
+    if (!appName) {
+      return "I'm not sure which application you want me to open.";
+    }
+
+    try {
+      // Execute the native macOS 'open -a' command
+      await new Promise((resolve, reject) => {
+        exec(`open -a "${appName}"`, (error, stdout, stderr) => {
+          if (error) {
+             console.error("OS Exec Error:", error);
+             reject(error);
+          } else {
+             resolve(stdout);
+          }
+        });
+      });
+      return `I have opened ${appName} for you.`;
+    } catch (err) {
+      return `I tried to open ${appName}, but I couldn't find it on your system.`;
+    }
   },
   create_reminder: (entities) => {
     return `Reminder set for ${entities.time || 'later'}.`;
   },
-  general_query: (entities) => {
-    return "I found some information regarding your query.";
+  general_query: async (entities) => {
+    const query = entities.query || entities.subject;
+    if(!query) {
+      return "I didn't quite catch what you wanted to search for.";
+    }
+
+    try {
+      console.log(`Searching the web for: ${query}`);
+      const searchResults = await search(query, {
+         safeSearch: 'Moderate',
+         region: 'wt-wt'
+      });
+
+      if (searchResults.results && searchResults.results.length > 0) {
+        // Find the clearest short description out of the top 3 results
+        const bestResult = searchResults.results[0];
+        const snippet = bestResult.description.split('. ')[0]; // Take only the first sentence for brevity
+        return `According to the web: ${snippet}.`;
+      } else {
+        return `I searched for ${query}, but I couldn't find a direct answer.`;
+      }
+
+    } catch (e) {
+      console.error("Search Error:", e);
+      return "I'm sorry, my web search module ran into a problem.";
+    }
   },
   unknown: () => {
     return "I'm sorry, I couldn't understand that command.";
@@ -33,8 +80,9 @@ const executeAction = async (parsedData) => {
       console.log(`Executing chained action for intent: ${intent}`);
       
       if (actions[intent]) {
-        await new Promise(resolve => setTimeout(resolve, 600)); // simulate work
-        combinedResponse.push(actions[intent](entities || {}));
+        // Await the action since it might be an async promise now (OS app open, web search)
+        const result = await actions[intent](entities || {});
+        combinedResponse.push(result);
       } else {
         combinedResponse.push(actions.unknown());
       }
