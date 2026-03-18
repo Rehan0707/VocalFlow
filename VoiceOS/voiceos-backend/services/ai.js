@@ -41,7 +41,7 @@ const parseIntent = async (text, sessionId) => {
   const isMongoConnected = mongoose.connection.readyState === 1;
   let historyTracker = [];
 
-  const defaultSystemPrompt = { role: "system", content: "Extract the user's intent(s) from their speech. Return a valid JSON object with an 'intents' key containing an ARRAY of objects. Each object should have an 'intent' key (MUST BE: 'send_email', 'summarize', 'open_app', 'create_reminder', 'general_query', 'book_uber', or 'order_groceries') and an 'entities' object containing variables like 'app', 'recipient', 'subject', 'query', 'destination', or 'items'. You have conversation memory, so resolve pronouns. For 'open_app', the 'app' entity must be strict MacOS app names. For 'book_uber', grab the 'destination'. For 'order_groceries', grab the 'items', such as from Blinkit." };
+  const defaultSystemPrompt = { role: "system", content: "Extract the user's overarching emotion and intent(s) from their speech. Return a valid JSON object with an 'emotion' string (MUST BE: 'sad', 'happy', 'stressed', 'bored', 'tired', or 'neutral') and an 'intents' key containing an ARRAY of objects. Each object should have an 'intent' key (MUST BE: 'send_email', 'summarize', 'open_app', 'create_reminder', 'general_query', 'book_uber', or 'mood_food') and an 'entities' object containing variables. For 'mood_food', you do not need entities, the backend will read the overarching emotion. You have conversation memory, so resolve pronouns. For 'open_app', the 'app' entity must be strict MacOS app names." };
 
   if (isMongoConnected) {
     let session = await Session.findOne({ sessionId });

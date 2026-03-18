@@ -63,40 +63,60 @@ const actions = {
   },
   book_uber: (entities) => {
     const destination = entities.destination || 'your destination';
-    return `I have requested an Uber to ${destination}. It should arrive shortly.`;
+    return `I have requested an Uber to ${destination}. The driver should arrive shortly.`;
   },
   order_groceries: (entities) => {
     const items = entities.items || 'your items';
     return `I have added ${items} to your cart on Blinkit and placed the order.`;
+  },
+  mood_food: (entities, fullIntentObj) => {
+    const mood = fullIntentObj.emotion || 'neutral';
+    
+    const moodMap = {
+       "sad": "comfort food like a warm pizza or chocolate desserts",
+       "happy": "party food to celebrate like burgers and fries",
+       "stressed": "soothing chamomile tea and a light sandwich",
+       "tired": "something healthy and energizing like a greens bowl",
+       "bored": "something spicy and exciting like loaded nachos",
+       "neutral": "a nice balanced meal"
+    };
+
+    const recommendation = moodMap[mood] || moodMap["neutral"];
+    return `I sense you might be feeling ${mood}. I recommend ordering ${recommendation}. Should I place the order from Zomato for you?`;
   },
   unknown: () => {
     return "I'm sorry, I couldn't understand that command.";
   }
 };
 
-const executeAction = async (parsedData) => {
-  // We expect parsedData to have an array of 'intents' 
-  const intentArray = parsedData.intents || [];
-  let combinedResponse = [];
-  
-  if (intentArray.length === 0) {
-      return actions.unknown();
+const executeAction = async (intentObj) => {
+  if (!intentObj || !Array.isArray(intentObj.intents)) {
+    return actions.unknown();
   }
 
-  for (const intentObj of intentArray) {
-      const { intent, entities } = intentObj;
-      console.log(`Executing chained action for intent: ${intent}`);
+  let finalResponse = "";
+
+  for (const item of intentObj.intents) {
+      const intentName = item.intent;
+      const entities = item.entities || {};
       
-      if (actions[intent]) {
-        // Await the action since it might be an async promise now (OS app open, web search)
-        const result = await actions[intent](entities || {});
-        combinedResponse.push(result);
+      console.log(`Executing intent: ${intentName} with entities:`, entities);
+
+      if (actions[intentName]) {
+        try {
+          // Pass the specific action's entities AND the global intent object (for emotion)
+          const result = await Promise.resolve(actions[intentName](entities, intentObj));
+          finalResponse += result + " ";
+        } catch (e) {
+          console.error(`Error in action ${intentName}:`, e);
+          finalResponse += `I encountered an error while trying to execute ${intentName}. `;
+        }
       } else {
-        combinedResponse.push(actions.unknown());
+        finalResponse += `I don't know how to perform the action: ${intentName}. `;
       }
   }
 
-  return combinedResponse.join(" Then, ");
+  return finalResponse.trim();
 };
 
 module.exports = { executeAction };
