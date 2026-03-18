@@ -40,8 +40,10 @@ router.post('/process', upload.single('audio'), async (req, res) => {
     // 4. Test to Speech (Voice Output) with Voice Style
     const audioUrl = await generateTTS(actionResult, voiceStyle);
 
-    // Clean up uploaded file
-    fs.unlinkSync(audioFilePath);
+    // Clean up uploaded file if it exists
+    if (audioFilePath && fs.existsSync(audioFilePath)) {
+      fs.unlinkSync(audioFilePath);
+    }
 
     res.json({
       transcription,

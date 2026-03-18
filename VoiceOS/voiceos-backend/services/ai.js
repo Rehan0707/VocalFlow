@@ -11,8 +11,8 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || 'mock-key');
 // Mock state if no valid API key is present
 const useMock = !process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === 'your_gemini_api_key_here';
 
-// Provided Murf AI Key
-const murfApiKey = 'ap2_f4ba9c14-0339-4b9b-8c86-ae00a6665cd1';
+// Provided Murf AI Key (or fallback)
+const murfApiKey = process.env.MURF_API_KEY || 'ap2_f4ba9c14-0339-4b9b-8c86-ae00a6665cd1';
 
 // Fallback session memory store if MongoDB is offline
 const fallbackSessions = {};
@@ -112,7 +112,11 @@ const parseIntent = async (text, sessionId) => {
 
 const generateTTS = async (text, voice = "en-US-marcus") => {
   try {
-    const speechFile = path.resolve(`./public/response-${Date.now()}.mp3`);
+    const publicDir = path.join(__dirname, '../public');
+    if (!fs.existsSync(publicDir)) {
+      fs.mkdirSync(publicDir, { recursive: true });
+    }
+    const speechFile = path.join(publicDir, `response-${Date.now()}.mp3`);
     
     // Default available Murf Voice ID if the user didn't specify one of Murf's
     // Mapping OpenAI voice requests to Murf voices for backward compatibility with our UI
